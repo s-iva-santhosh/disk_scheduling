@@ -1,0 +1,1100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Disk Scheduling Simulator</title>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-primary: #0d1117;
+            --bg-surface: #161b22;
+            --bg-elevated: #21262d;
+            --accent-primary: #58a6ff;
+            --accent-secondary: #f78166;
+            --accent-success: #3fb950;
+            --text-primary: #e6edf3;
+            --text-secondary: #8b949e;
+            --border-color: #30363d;
+            --track-color: #30363d;
+            --request-color: #7ee787;
+            --glow-head: rgba(247, 129, 102, 0.6);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            line-height: 1.6;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 24px;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 32px;
+            padding-bottom: 24px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        header h1 {
+            font-size: 28px;
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 8px;
+        }
+
+        header p {
+            color: var(--text-secondary);
+            font-size: 14px;
+        }
+
+        .main-grid {
+            display: grid;
+            grid-template-columns: 320px 1fr;
+            gap: 24px;
+        }
+
+        @media (max-width: 1024px) {
+            .main-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .card {
+            background: var(--bg-surface);
+            border-radius: 12px;
+            padding: 20px;
+            border: 1px solid var(--border-color);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+        }
+
+        .card-title {
+            font-size: 16px;
+            font-weight: 600;
+            margin-bottom: 16px;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .card-title::before {
+            content: '';
+            width: 4px;
+            height: 16px;
+            background: var(--accent-primary);
+            border-radius: 2px;
+        }
+
+        .input-group {
+            margin-bottom: 16px;
+        }
+
+        .input-group label {
+            display: block;
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--text-secondary);
+            margin-bottom: 6px;
+        }
+
+        .input-group input,
+        .input-group select {
+            width: 100%;
+            padding: 10px 12px;
+            background: var(--bg-elevated);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            color: var(--text-primary);
+            font-size: 14px;
+            font-family: 'JetBrains Mono', monospace;
+            transition: border-color 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .input-group input:focus,
+        .input-group select:focus {
+            outline: none;
+            border-color: var(--accent-primary);
+            box-shadow: 0 0 0 3px rgba(88, 166, 255, 0.15);
+        }
+
+        .input-group input::placeholder {
+            color: var(--text-secondary);
+            opacity: 0.6;
+        }
+
+        .input-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 8px;
+            margin-top: 20px;
+        }
+
+        .btn {
+            flex: 1;
+            padding: 12px 16px;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            font-family: inherit;
+        }
+
+        .btn-primary {
+            background: var(--accent-primary);
+            color: var(--bg-primary);
+        }
+
+        .btn-primary:hover {
+            background: #79b8ff;
+            transform: translateY(-1px);
+        }
+
+        .btn-secondary {
+            background: var(--bg-elevated);
+            color: var(--text-primary);
+            border: 1px solid var(--border-color);
+        }
+
+        .btn-secondary:hover {
+            background: var(--border-color);
+        }
+
+        .algorithm-buttons {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            margin-bottom: 24px;
+        }
+
+        @media (max-width: 600px) {
+            .algorithm-buttons {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+
+        .algo-btn {
+            padding: 14px 12px;
+            background: var(--bg-elevated);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            color: var(--text-primary);
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        .algo-btn:hover:not(:disabled) {
+            border-color: var(--accent-primary);
+            background: rgba(88, 166, 255, 0.1);
+            transform: scale(1.02);
+        }
+
+        .algo-btn:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+
+        .algo-btn.active {
+            border-color: var(--accent-primary);
+            background: rgba(88, 166, 255, 0.2);
+            box-shadow: 0 0 12px rgba(88, 166, 255, 0.3);
+        }
+
+        .visualization-area {
+            margin-bottom: 24px;
+        }
+
+        .track-container {
+            position: relative;
+            height: 120px;
+            background: var(--bg-elevated);
+            border-radius: 8px;
+            overflow: hidden;
+            margin-bottom: 16px;
+        }
+
+        .track {
+            position: absolute;
+            top: 50%;
+            left: 40px;
+            right: 40px;
+            height: 4px;
+            background: var(--track-color);
+            border-radius: 2px;
+            transform: translateY(-50%);
+        }
+
+        .track-markers {
+            position: absolute;
+            top: 50%;
+            left: 40px;
+            right: 40px;
+            height: 20px;
+            transform: translateY(-50%);
+        }
+
+        .request-marker {
+            position: absolute;
+            width: 8px;
+            height: 8px;
+            background: var(--request-color);
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            top: 50%;
+            transition: all 0.3s ease;
+        }
+
+        .request-marker.visited {
+            background: var(--accent-success);
+            box-shadow: 0 0 8px var(--accent-success);
+        }
+
+        .request-marker.current {
+            background: var(--accent-secondary);
+            box-shadow: 0 0 12px var(--glow-head);
+            transform: translate(-50%, -50%) scale(1.3);
+        }
+
+        .head-indicator {
+            position: absolute;
+            top: 50%;
+            transform: translate(-50%, -50%);
+            transition: left 0.5s ease-out;
+            z-index: 10;
+        }
+
+        .head-triangle {
+            width: 0;
+            height: 0;
+            border-left: 12px solid transparent;
+            border-right: 12px solid transparent;
+            border-bottom: 20px solid var(--accent-secondary);
+            filter: drop-shadow(0 0 8px var(--glow-head));
+        }
+
+        .head-label {
+            position: absolute;
+            top: -28px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: var(--accent-secondary);
+            color: var(--bg-primary);
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: 600;
+            font-family: 'JetBrains Mono', monospace;
+            white-space: nowrap;
+        }
+
+        .track-labels {
+            position: absolute;
+            bottom: 8px;
+            left: 40px;
+            right: 40px;
+            display: flex;
+            justify-content: space-between;
+            font-size: 11px;
+            color: var(--text-secondary);
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        .animation-controls {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 16px;
+        }
+
+        .speed-control {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .speed-control label {
+            font-size: 12px;
+            color: var(--text-secondary);
+        }
+
+        .speed-control select {
+            padding: 6px 10px;
+            background: var(--bg-elevated);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            color: var(--text-primary);
+            font-size: 12px;
+        }
+
+        .results-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 16px;
+        }
+
+        .result-item {
+            background: var(--bg-elevated);
+            padding: 16px;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+        }
+
+        .result-label {
+            font-size: 12px;
+            color: var(--text-secondary);
+            margin-bottom: 6px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .result-value {
+            font-size: 18px;
+            font-weight: 600;
+            font-family: 'JetBrains Mono', monospace;
+            color: var(--accent-primary);
+        }
+
+        .result-value.movement {
+            color: var(--accent-secondary);
+        }
+
+        .service-order {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 13px;
+            color: var(--text-primary);
+            word-break: break-all;
+            line-height: 1.8;
+        }
+
+        .step-info {
+            text-align: center;
+            padding: 12px;
+            background: var(--bg-elevated);
+            border-radius: 8px;
+            margin-bottom: 16px;
+        }
+
+        .step-info .current-step {
+            font-size: 24px;
+            font-weight: 700;
+            color: var(--accent-secondary);
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        .step-info .step-label {
+            font-size: 12px;
+            color: var(--text-secondary);
+        }
+
+        .seek-distance {
+            display: inline-block;
+            margin-left: 8px;
+            padding: 2px 8px;
+            background: rgba(63, 185, 80, 0.2);
+            border-radius: 4px;
+            font-size: 12px;
+            color: var(--accent-success);
+        }
+
+        .error-message {
+            background: rgba(248, 81, 73, 0.1);
+            border: 1px solid #f85149;
+            color: #f85149;
+            padding: 12px 16px;
+            border-radius: 8px;
+            margin-bottom: 16px;
+            font-size: 13px;
+            display: none;
+        }
+
+        .error-message.show {
+            display: block;
+        }
+
+        .legend {
+            display: flex;
+            gap: 20px;
+            justify-content: center;
+            margin-top: 16px;
+            font-size: 12px;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .legend-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+        }
+
+        .legend-dot.pending {
+            background: var(--request-color);
+        }
+
+        .legend-dot.visited {
+            background: var(--accent-success);
+        }
+
+        .legend-dot.current {
+            background: var(--accent-secondary);
+            box-shadow: 0 0 8px var(--glow-head);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Disk Scheduling Simulator</h1>
+            <p>Visualize and compare FCFS, SSTF, SCAN, C-SCAN, LOOK, and C-LOOK algorithms</p>
+        </header>
+
+        <div class="main-grid">
+            <div class="input-panel">
+                <div class="card">
+                    <div class="card-title">Input Parameters</div>
+                    
+                    <div class="error-message" id="errorMessage"></div>
+
+                    <div class="input-group">
+                        <label for="diskSize">Disk Size</label>
+                        <input type="number" id="diskSize" value="200" min="10" max="1000">
+                    </div>
+
+                    <div class="input-group">
+                        <label for="headPosition">Initial Head Position</label>
+                        <input type="number" id="headPosition" value="50" min="0">
+                    </div>
+
+                    <div class="input-row">
+                        <div class="input-group">
+                            <label for="requestCount">Number of Requests</label>
+                            <input type="number" id="requestCount" value="5" min="1" max="100">
+                        </div>
+                        <div class="input-group">
+                            <label for="direction">Direction</label>
+                            <select id="direction">
+                                <option value="right">Right</option>
+                                <option value="left">Left</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="input-group">
+                        <label for="requestSequence">Request Sequence</label>
+                        <input type="text" id="requestSequence" placeholder="e.g., 50, 100, 150, 70, 90">
+                    </div>
+
+                    <div class="btn-group">
+                        <button class="btn btn-primary" id="generateBtn">Generate</button>
+                        <button class="btn btn-secondary" id="clearBtn">Clear</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="visualization-panel">
+                <div class="card">
+                    <div class="card-title">Algorithms</div>
+                    <div class="algorithm-buttons">
+                        <button class="algo-btn" data-algo="fcfs">FCFS</button>
+                        <button class="algo-btn" data-algo="sstf">SSTF</button>
+                        <button class="algo-btn" data-algo="scan">SCAN</button>
+                        <button class="algo-btn" data-algo="cscan">C-SCAN</button>
+                        <button class="algo-btn" data-algo="look">LOOK</button>
+                        <button class="algo-btn" data-algo="clook">C-LOOK</button>
+                    </div>
+
+                    <div class="visualization-area">
+                        <div class="step-info">
+                            <div class="current-step" id="currentStep">--</div>
+                            <div class="step-label">Current Position</div>
+                        </div>
+
+                        <div class="track-container">
+                            <div class="track"></div>
+                            <div class="track-markers" id="trackMarkers"></div>
+                            <div class="head-indicator" id="headIndicator">
+                                <div class="head-triangle"></div>
+                                <div class="head-label" id="headLabel">50</div>
+                            </div>
+                            <div class="track-labels">
+                                <span>0</span>
+                                <span id="trackEnd">200</span>
+                            </div>
+                        </div>
+
+                        <div class="animation-controls">
+                            <div class="speed-control">
+                                <label for="speed">Speed:</label>
+                                <select id="speed">
+                                    <option value="1000">Slow</option>
+                                    <option value="500" selected>Normal</option>
+                                    <option value="200">Fast</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="legend">
+                            <div class="legend-item">
+                                <div class="legend-dot pending"></div>
+                                <span>Pending</span>
+                            </div>
+                            <div class="legend-item">
+                                <div class="legend-dot visited"></div>
+                                <span>Visited</span>
+                            </div>
+                            <div class="legend-item">
+                                <div class="legend-dot current"></div>
+                                <span>Current</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card-title">Results</div>
+                    <div class="results-grid">
+                        <div class="result-item">
+                            <div class="result-label">Algorithm</div>
+                            <div class="result-value" id="resultAlgo">--</div>
+                        </div>
+                        <div class="result-item">
+                            <div class="result-label">Total Head Movement</div>
+                            <div class="result-value movement" id="resultMovement">--</div>
+                        </div>
+                        <div class="result-item">
+                            <div class="result-label">Service Order</div>
+                            <div class="service-order" id="resultOrder">--</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // State
+        let state = {
+            requests: [],
+            headPosition: 50,
+            direction: 'right',
+            diskSize: 200,
+            isAnimating: false,
+            animationId: null
+        };
+
+        // DOM Elements
+        const elements = {
+            diskSize: document.getElementById('diskSize'),
+            headPosition: document.getElementById('headPosition'),
+            requestCount: document.getElementById('requestCount'),
+            direction: document.getElementById('direction'),
+            requestSequence: document.getElementById('requestSequence'),
+            generateBtn: document.getElementById('generateBtn'),
+            clearBtn: document.getElementById('clearBtn'),
+            errorMessage: document.getElementById('errorMessage'),
+            trackMarkers: document.getElementById('trackMarkers'),
+            headIndicator: document.getElementById('headIndicator'),
+            headLabel: document.getElementById('headLabel'),
+            trackEnd: document.getElementById('trackEnd'),
+            currentStep: document.getElementById('currentStep'),
+            resultAlgo: document.getElementById('resultAlgo'),
+            resultMovement: document.getElementById('resultMovement'),
+            resultOrder: document.getElementById('resultOrder'),
+            speed: document.getElementById('speed'),
+            algoButtons: document.querySelectorAll('.algo-btn')
+        };
+
+        // Utility Functions
+        function showError(message) {
+            elements.errorMessage.textContent = message;
+            elements.errorMessage.classList.add('show');
+        }
+
+        function hideError() {
+            elements.errorMessage.classList.remove('show');
+        }
+
+        function parseRequests(input) {
+            return input.split(',')
+                .map(s => parseInt(s.trim(), 10))
+                .filter(n => !isNaN(n));
+        }
+
+        function formatRequests(requests) {
+            return requests.join(', ');
+        }
+
+        // Input Validation
+        function validateInput() {
+            const diskSize = parseInt(elements.diskSize.value, 10);
+            const headPosition = parseInt(elements.headPosition.value, 10);
+            const requestText = elements.requestSequence.value;
+            const requests = parseRequests(requestText);
+
+            if (!diskSize || diskSize < 10 || diskSize > 1000) {
+                showError('Disk size must be between 10 and 1000');
+                return null;
+            }
+
+            if (isNaN(headPosition) || headPosition < 0 || headPosition > diskSize) {
+                showError(`Head position must be between 0 and ${diskSize}`);
+                return null;
+            }
+
+            if (requests.length === 0) {
+                showError('Please enter at least one request');
+                return null;
+            }
+
+            for (const req of requests) {
+                if (req < 0 || req > diskSize) {
+                    showError(`All requests must be between 0 and ${diskSize}`);
+                    return null;
+                }
+            }
+
+            return { diskSize, headPosition, requests, direction: elements.direction.value };
+        }
+
+        // Generate Random Requests
+        function generateRequests() {
+            const diskSize = parseInt(elements.diskSize.value, 10);
+            const count = parseInt(elements.requestCount.value, 10);
+            const headPos = parseInt(elements.headPosition.value, 10);
+
+            const requests = [];
+            for (let i = 0; i < count; i++) {
+                let pos;
+                do {
+                    pos = Math.floor(Math.random() * diskSize);
+                } while (pos === headPos || requests.includes(pos));
+                requests.push(pos);
+            }
+
+            elements.requestSequence.value = formatRequests(requests);
+            hideError();
+        }
+
+        // Clear Inputs
+        function clearInputs() {
+            elements.diskSize.value = 200;
+            elements.headPosition.value = 50;
+            elements.requestCount.value = 5;
+            elements.direction.value = 'right';
+            elements.requestSequence.value = '';
+            hideError();
+            resetVisualization();
+        }
+
+        // Visualization Functions
+        function getTrackPosition(value, diskSize) {
+            const container = document.querySelector('.track-container');
+            const containerWidth = container.offsetWidth - 80;
+            return 40 + (value / diskSize) * containerWidth;
+        }
+
+        function renderTrackMarkers(requests, diskSize) {
+            elements.trackMarkers.innerHTML = '';
+            elements.trackEnd.textContent = diskSize;
+
+            requests.forEach((req, index) => {
+                const marker = document.createElement('div');
+                marker.className = 'request-marker';
+                marker.dataset.index = index;
+                marker.style.left = `${getTrackPosition(req, diskSize)}px`;
+                marker.title = `Request: ${req}`;
+                elements.trackMarkers.appendChild(marker);
+            });
+        }
+
+        function updateHeadPosition(position) {
+            const pos = getTrackPosition(position, state.diskSize);
+            elements.headIndicator.style.left = `${pos}px`;
+            elements.headLabel.textContent = position;
+            elements.currentStep.textContent = position;
+        }
+
+        function highlightRequest(index, visited = false) {
+            const markers = elements.trackMarkers.querySelectorAll('.request-marker');
+            markers.forEach((marker, i) => {
+                marker.classList.remove('current');
+                if (visited && i <= index) {
+                    marker.classList.add('visited');
+                } else if (i === index) {
+                    marker.classList.add('current');
+                }
+            });
+        }
+
+        function resetVisualization() {
+            state.requests = [];
+            state.headPosition = 50;
+            state.diskSize = 200;
+            state.isAnimating = false;
+            
+            if (state.animationId) {
+                clearTimeout(state.animationId);
+                state.animationId = null;
+            }
+
+            elements.trackMarkers.innerHTML = '';
+            updateHeadPosition(50);
+            elements.currentStep.textContent = '--';
+            elements.resultAlgo.textContent = '--';
+            elements.resultMovement.textContent = '--';
+            elements.resultOrder.textContent = '--';
+            
+            elements.algoButtons.forEach(btn => btn.classList.remove('active'));
+        }
+
+        // Algorithm Implementations
+        function fcfs(requests, head) {
+            const sequence = [...requests];
+            const movement = [];
+            let current = head;
+
+            for (const req of sequence) {
+                movement.push(Math.abs(req - current));
+                current = req;
+            }
+
+            return { sequence, movement };
+        }
+
+        function sstf(requests, head) {
+            const remaining = [...requests];
+            const sequence = [];
+            const movement = [];
+            let current = head;
+
+            while (remaining.length > 0) {
+                let nearestIdx = 0;
+                let nearestDist = Infinity;
+
+                for (let i = 0; i < remaining.length; i++) {
+                    const dist = Math.abs(remaining[i] - current);
+                    if (dist < nearestDist) {
+                        nearestDist = dist;
+                        nearestIdx = i;
+                    }
+                }
+
+                sequence.push(remaining[nearestIdx]);
+                movement.push(nearestDist);
+                current = remaining[nearestIdx];
+                remaining.splice(nearestIdx, 1);
+            }
+
+            return { sequence, movement };
+        }
+
+        function scan(requests, head, diskSize, direction) {
+            const sorted = [...requests].sort((a, b) => a - b);
+            const sequence = [];
+            const movement = [];
+            let current = head;
+
+            // Find position in sorted array
+            let idx = sorted.findIndex(x => x >= head);
+            if (idx === -1) idx = sorted.length;
+
+            if (direction === 'right') {
+                // Service requests to the right
+                for (let i = idx; i < sorted.length; i++) {
+                    sequence.push(sorted[i]);
+                    movement.push(Math.abs(sorted[i] - current));
+                    current = sorted[i];
+                }
+                // Go to end
+                if (sorted.length > 0) {
+                    const end = diskSize - 1;
+                    sequence.push(end);
+                    movement.push(Math.abs(end - current));
+                    current = end;
+                }
+                // Reverse and service left
+                for (let i = idx - 1; i >= 0; i--) {
+                    sequence.push(sorted[i]);
+                    movement.push(Math.abs(sorted[i] - current));
+                    current = sorted[i];
+                }
+            } else {
+                // Service requests to the left
+                for (let i = idx - 1; i >= 0; i--) {
+                    sequence.push(sorted[i]);
+                    movement.push(Math.abs(sorted[i] - current));
+                    current = sorted[i];
+                }
+                // Go to beginning
+                if (sorted.length > 0) {
+                    sequence.push(0);
+                    movement.push(Math.abs(0 - current));
+                    current = 0;
+                }
+                // Reverse and service right
+                for (let i = idx; i < sorted.length; i++) {
+                    sequence.push(sorted[i]);
+                    movement.push(Math.abs(sorted[i] - current));
+                    current = sorted[i];
+                }
+            }
+
+            return { sequence, movement };
+        }
+
+        function cscan(requests, head, diskSize, direction) {
+            const sorted = [...requests].sort((a, b) => a - b);
+            const sequence = [];
+            const movement = [];
+            let current = head;
+
+            let idx = sorted.findIndex(x => x >= head);
+            if (idx === -1) idx = sorted.length;
+
+            if (direction === 'right') {
+                // Service requests to the right
+                for (let i = idx; i < sorted.length; i++) {
+                    sequence.push(sorted[i]);
+                    movement.push(Math.abs(sorted[i] - current));
+                    current = sorted[i];
+                }
+                // Jump to beginning
+                if (sorted.length > 0 && sorted[0] > 0) {
+                    sequence.push(0);
+                    movement.push(Math.abs(0 - current));
+                    current = 0;
+                }
+                // Continue from beginning
+                for (let i = 0; i < idx; i++) {
+                    sequence.push(sorted[i]);
+                    movement.push(Math.abs(sorted[i] - current));
+                    current = sorted[i];
+                }
+            } else {
+                // Service requests to the left
+                for (let i = idx - 1; i >= 0; i--) {
+                    sequence.push(sorted[i]);
+                    movement.push(Math.abs(sorted[i] - current));
+                    current = sorted[i];
+                }
+                // Jump to end
+                if (sorted.length > 0) {
+                    const end = diskSize - 1;
+                    sequence.push(end);
+                    movement.push(Math.abs(end - current));
+                    current = end;
+                }
+                // Continue from end
+                for (let i = sorted.length - 1; i >= idx; i--) {
+                    sequence.push(sorted[i]);
+                    movement.push(Math.abs(sorted[i] - current));
+                    current = sorted[i];
+                }
+            }
+
+            return { sequence, movement };
+        }
+
+        function look(requests, head, diskSize, direction) {
+            const sorted = [...requests].sort((a, b) => a - b);
+            const sequence = [];
+            const movement = [];
+            let current = head;
+
+            let idx = sorted.findIndex(x => x >= head);
+            if (idx === -1) idx = sorted.length;
+
+            if (direction === 'right') {
+                for (let i = idx; i < sorted.length; i++) {
+                    sequence.push(sorted[i]);
+                    movement.push(Math.abs(sorted[i] - current));
+                    current = sorted[i];
+                }
+                for (let i = idx - 1; i >= 0; i--) {
+                    sequence.push(sorted[i]);
+                    movement.push(Math.abs(sorted[i] - current));
+                    current = sorted[i];
+                }
+            } else {
+                for (let i = idx - 1; i >= 0; i--) {
+                    sequence.push(sorted[i]);
+                    movement.push(Math.abs(sorted[i] - current));
+                    current = sorted[i];
+                }
+                for (let i = idx; i < sorted.length; i++) {
+                    sequence.push(sorted[i]);
+                    movement.push(Math.abs(sorted[i] - current));
+                    current = sorted[i];
+                }
+            }
+
+            return { sequence, movement };
+        }
+
+        function clook(requests, head, diskSize, direction) {
+            const sorted = [...requests].sort((a, b) => a - b);
+            const sequence = [];
+            const movement = [];
+            let current = head;
+
+            let idx = sorted.findIndex(x => x >= head);
+            if (idx === -1) idx = sorted.length;
+
+            if (direction === 'right') {
+                for (let i = idx; i < sorted.length; i++) {
+                    sequence.push(sorted[i]);
+                    movement.push(Math.abs(sorted[i] - current));
+                    current = sorted[i];
+                }
+                for (let i = 0; i < idx; i++) {
+                    sequence.push(sorted[i]);
+                    movement.push(Math.abs(sorted[i] - current));
+                    current = sorted[i];
+                }
+            } else {
+                for (let i = idx - 1; i >= 0; i--) {
+                    sequence.push(sorted[i]);
+                    movement.push(Math.abs(sorted[i] - current));
+                    current = sorted[i];
+                }
+                for (let i = sorted.length - 1; i >= idx; i--) {
+                    sequence.push(sorted[i]);
+                    movement.push(Math.abs(sorted[i] - current));
+                    current = sorted[i];
+                }
+            }
+
+            return { sequence, movement };
+        }
+
+        // Algorithm Runner
+        function runAlgorithm(algoName) {
+            const input = validateInput();
+            if (!input) return;
+
+            // Stop any existing animation
+            if (state.animationId) {
+                clearTimeout(state.animationId);
+            }
+
+            state.diskSize = input.diskSize;
+            state.headPosition = input.headPosition;
+            state.requests = input.requests;
+            state.direction = input.direction;
+
+            // Run algorithm
+            let result;
+            switch (algoName) {
+                case 'fcfs':
+                    result = fcfs(input.requests, input.headPosition);
+                    break;
+                case 'sstf':
+                    result = sstf(input.requests, input.headPosition);
+                    break;
+                case 'scan':
+                    result = scan(input.requests, input.headPosition, input.diskSize, input.direction);
+                    break;
+                case 'cscan':
+                    result = cscan(input.requests, input.headPosition, input.diskSize, input.direction);
+                    break;
+                case 'look':
+                    result = look(input.requests, input.headPosition, input.diskSize, input.direction);
+                    break;
+                case 'clook':
+                    result = clook(input.requests, input.headPosition, input.diskSize, input.direction);
+                    break;
+            }
+
+            // Animate
+            animate(result, algoName.toUpperCase());
+        }
+
+        function animate(result, algoName) {
+            state.isAnimating = true;
+            
+            // Update button state
+            elements.algoButtons.forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.algo === algoName.toLowerCase());
+            });
+
+            // Reset markers
+            renderTrackMarkers(state.requests, state.diskSize);
+
+            // Set initial position
+            let currentPos = state.headPosition;
+            updateHeadPosition(currentPos);
+
+            // Animate step by step
+            let step = 0;
+            const speed = parseInt(elements.speed.value, 10);
+
+            function nextStep() {
+                if (step >= result.sequence.length) {
+                    state.isAnimating = false;
+                    return;
+                }
+
+                const target = result.sequence[step];
+                const distance = result.movement[step];
+
+                // Update visualization
+                updateHeadPosition(target);
+                highlightRequest(step, false);
+
+                // Update results
+                elements.resultAlgo.textContent = algoName;
+                elements.resultMovement.textContent = result.movement.slice(0, step + 1).reduce((a, b) => a + b, 0);
+                elements.resultOrder.textContent = result.sequence.slice(0, step + 1).join(' → ');
+
+                step++;
+                state.animationId = setTimeout(nextStep, speed);
+            }
+
+            nextStep();
+        }
+
+        // Event Listeners
+        elements.generateBtn.addEventListener('click', generateRequests);
+        elements.clearBtn.addEventListener('click', clearInputs);
+
+        elements.algoButtons.forEach(btn => {
+            btn.addEventListener('click', () => {
+                if (!state.isAnimating) {
+                    runAlgorithm(btn.dataset.algo);
+                }
+            });
+        });
+
+        // Initialize
+        generateRequests();
+    </script>
+</body>
+</html>
